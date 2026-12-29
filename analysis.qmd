@@ -224,7 +224,7 @@ ggplot(spend, aes(fiscal_year, pct_of_2019, color = category)) +
        subtitle = paste0("Each category relative to its own 2019 value (100% = same as 2019).\nDigital is small next to staff, ",
                          "so total operating spending ended at ", percent(total_2023, accuracy = 1), " of 2019"),
        x = NULL,
-       caption = "Data source: IMLS Public Libraries Survey. Inflation-adjusted to 2023 dollars using BLS CPI-U annual averages.") +
+      caption = "Data source: IMLS Public Libraries Survey.\nInflation-adjusted to 2023 dollars using BLS CPI-U annual averages.") +
   theme_minimal(base_size = 13) +
   theme(panel.grid.minor = element_blank(), panel.grid.major.x = element_blank(),
         panel.grid.major.y = element_line(color = "grey88", linetype = "dashed", linewidth = 0.35),
