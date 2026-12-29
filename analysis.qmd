@@ -244,7 +244,7 @@ After adjusting for inflation, **library spending moved in the same direction as
 However, digital spending is small compared to staff costs (**$85M vs. $1.2B in 2023**), so its growth did not offset the overall decline. **Total operating spending ended at 95% of its 2019 level.** Together with the earlier charts, this suggests that libraries stayed financially stable but are spending less in real terms as in-person activity remains below pre-COVID levels.
 
 ### Chart 1.2: Branch Library Change between 2019 - 2023
-This choropleth map looks at the number of branch libraries within a county, in relation to the population of that county. By looking at this ratio, we're able to see the proportion of programs to the amount of branch libraries at a county level. **There was one outlier in the data, with Los Angeles County being around 3x more than the next county**, San Diego. To prevent any skewing of the data, Los Angeles was removed from the legend and is left as grey. 
+Despite Graph 1.1 indicating that there is a divestment in budget in physical resources, in this Choropleth you can see that the overall number of branch libraries per 100,000 residents remains around the same between 2019 and 2023. This indicates that libraries are not necessarily closing due to divestment. 
 
 ```{r}
 # Filtering for data within California from 2019-2023
@@ -254,7 +254,6 @@ program_data <- library_data %>%
     summarise(across(where(is.numeric) & !c(fiscal_year, longitude, latitude),
                      \(x) sum(x, na.rm = TRUE)), .groups = 'drop')
 
-head(program_data)
 ```
 
 ```{r}
@@ -286,7 +285,6 @@ filter_data <- library_data %>%
     values_to = 'Attendance'
   )
 
-head(filter_data)
 ```
 
 ```{r}
@@ -354,7 +352,7 @@ print(draw_pair("branches_per_100k", "Branch libraries per\n100,000 residents",
 ```
 
 #### Graph 1.2 Takeaway:
-Despite Graph 1.1 indicating that there is a divestment in budget in physical resources. closing, in this Choropleth you can see that the overall number of branch libraries per 100,000 residents remains around the same between 2019 and 2023. This indicates that libraries are not necessarily closing due to divestment.
+Although Chart 1.1 shows lower real spending on staff and print, branch libraries per 100,000 residents stayed about the same. This indicates that libraries are not necessarily closing due to divestment.
 
 #### Chart 1.3: Hours Open in terms of % of 2019 values
 We measure annual operating hours relative to 2019 baselines to evaluate post-pandemic recovery of operating hours of Californian libraries across urbanicity type. The total number of hours open is a critical indicator for families who depend on libraries for safe daytime enrichment and supervision.
@@ -469,12 +467,12 @@ These results tell us that across all urbanicity types, library visits in 2023 a
 
 
 ### Chart 2.2: Programs Implemented per 1,000 residents
-Chart 2.2 illustrates the total number of programs sessions implemented per 1,000 visits by county in 2019 and 2023 in each Californian county.
+Chart 2.2 illustrates the total number of programs sessions implemented per 1,000 residents by county in 2019 and 2023 in each Californian county.
 
 ```{r}
 options(repr.plot.width = 14, repr.plot.height = 8.5)
 print(draw_pair("programs_per_1k", "Programs per\n1,000 residents",
-                title = paste0(n_down, " of ", n_total, " California counties reduced programs\nimplementated per resident."),
+                title = paste0(n_down, " of ", n_total, " California counties reduced programs\nimplemented per resident."),
                 subtitle = "Library programs per 1,000 residents, 2019 vs 2023. Red\noutline: examples of large drops.",
                 outline = highlight_shapes))
 #print(draw_pair("branches_per_100k", "Branch libraries per\n100,000 residents",
@@ -564,7 +562,7 @@ ggplot(plot_data, aes(fiscal_year, y, color = metric)) +
 ```
 
 #### Chart 2.3 Takeaway:
-While registered users has stayed consistent from before COVID to after, program attendance has dipped and hasn't been the same since. Young adult attendance is much less than overall attendance. Visually we can see that there is a larger gap in programs implemented than would be accounted for just by reduced registered users. More research is needed into individual library system budgets to understand the reasons for reduced programs implemented
+While registered users has stayed relatively consistent from before COVID to after, program attendance has dipped and hasn't been the same since. Young adult attendance is much less than overall attendance. Visually we can see that there is a larger gap in programs implemented than would be accounted for just by reduced registered users. More research is needed into individual library system budgets to understand the reasons for reduced programs implemented.
 
 ## RQ3: What innovations in remote, mobile, and targeted resources have Californian Libraries implemented to reach their constituents?
 
@@ -665,7 +663,7 @@ ggplot(prev, aes(factor(fiscal_year), fct_rev(urban_category), fill = share)) +
   scale_x_discrete(expand = expansion(add = c(0, 1.3))) +
   coord_cartesian(clip = "off") +
   labs(x = NULL, y = NULL,
-       title = "Bookmobile adoption during and after the pandemic diverged\nsharply across urbanicity types.",
+       title = "Bookmobile adoption during and after the pandemic diverged\nsharply across urbanicity types",
        subtitle = "Share of California Libraries Operating a Bookmobile | 2019-2023",
        caption = lib_caption) +
   theme_library() +
