@@ -1,0 +1,716 @@
+---
+title: "DS4PP Midterm Code"
+format: html
+editor: visual
+---
+
+## Research Question:
+
+### Which California school districts show the greatest need for targeted dropout-prevention support among vulnerable student groups, based on dropout rates during the 2024–2025 academic year?
+
+#### Filtering data by aggregate level (County) & reporting category (TA), summarising mean drop out rates
+
+```{r}
+library(tidyverse)
+url <- "https://drive.google.com/uc?export=download&id=1BwRy4OviuZ5D22Q3Yi7wP50eXLOAPXhf"
+educ <- read_csv(url)
+```
+
+```{r}
+educ %>%
+  filter(
+    AggregateLevel == "C",
+    ReportingCategory == "TA",
+    CharterSchool == "No",
+    DASS == "All"
+  ) %>%
+  mutate(
+    drop_rate_num = as.numeric(`Dropout (Rate)`)
+  ) %>%
+  select(
+    CountyName,
+    CohortStudents,
+    `Dropout (Count)`,
+    drop_rate_num
+  ) %>%
+  arrange(desc(drop_rate_num)) %>%
+  print(n = Inf)
+```
+
+```{r}
+
+#| fig-height: 12
+#| fig-width: 8
+#| dpi: 300
+
+educ %>%
+  filter(
+    AggregateLevel == "C",
+    ReportingCategory == "TA",
+    CharterSchool == "No",
+    DASS == "All"
+  ) %>%
+  mutate(drop_rate_num = as.numeric(`Dropout (Rate)`)) %>%
+  group_by(CountyName) %>%
+  summarise(
+    mean_drop_rate = mean(drop_rate_num, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  filter(!is.na(CountyName), !is.nan(mean_drop_rate)) %>%
+  mutate(CountyName = fct_reorder(CountyName, mean_drop_rate)) %>%
+  ggplot(aes(x = mean_drop_rate, y = CountyName)) +
+  geom_segment(aes(x = 0, xend = mean_drop_rate, yend = CountyName), color = "black") +
+  geom_point(color = "black", size = 1.5) +
+  geom_vline(xintercept = 5.2, linetype = "dashed", color = "blue", linewidth = 1) +
+  theme_minimal() +
+  labs(
+    title = "Average High School Dropout Rate by County",
+    x = "Mean Dropout Rate (%)",
+    y = "County"
+  ) +
+  theme(
+    axis.text.y = element_text(size = 7), # Readable size when given vertical height
+    plot.margin = margin(t = 10, r = 10, b = 10, l = 10)
+  )
+
+```
+
+#### Student Categories Ranked by Dropout Rate Visualization
+
+```{r}
+cat_lab <- c(
+  'RB' = 'African American',
+  'RI' = 'American Indian or Alaska Native',
+  'RA' = 'Asian',
+  'RF' = 'Filipino',
+  'RH' = 'Hispanic or Latino',
+  'RD' = 'Not Reported [Race]',
+  'RP' = 'Pacific Islander',
+  'RT' = 'Two or More Races',
+  'RW' = 'White',
+  'GM' = 'Male',
+  'GF' = 'Female',
+  'GX' = 'Non-Binary Gender',
+  'GZ' = 'Missing Gender',
+  'SE' = 'English Learners',
+  'SD' = 'Students with Disabilities',
+  'SS' = 'Socioeconomically Disadvantaged',
+  'SM' = 'Migrant',
+  'SF' = 'Foster',
+  'SH' = 'Homeless',
+  'TA' = 'Total'
+)
+
+# Target codes to bold and color
+bold_codes <- c('SF', 'SH', 'SE', 'SD', 'SS', 'SM')
+
+summary_df <- educ %>%
+  mutate(drop_rate_num = as.numeric(`Dropout (Rate)`)) %>%
+  group_by(ReportingCategory) %>%
+  summarise(
+    mean_drop_rate = mean(drop_rate_num, na.rm = TRUE),
+    n = sum(!is.na(drop_rate_num)),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    cat_ordered = fct_reorder(ReportingCategory, mean_drop_rate),
+    # Flag to distinguish target categories from others
+    is_target = ReportingCategory %in% bold_codes
+  )
+
+# Extract factor levels for dynamic y-axis bolding
+label_faces <- ifelse(levels(summary_df$cat_ordered) %in% bold_codes, "bold", "plain")
+
+summary_df %>%
+  ggplot(aes(x = mean_drop_rate,
+             y = cat_ordered,
+             fill = 'blue')) +
+  geom_col() +
+  geom_text(
+    aes(label = ifelse(is_target, round(mean_drop_rate, 1), NA)
+        ),
+    hjust = -0.2,
+    size = 3
+  ) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.15))) +
+  scale_y_discrete(labels = cat_lab) +
+  scale_fill_manual(
+    values = c(
+      'SS' = '#56B4E9',
+      'SM' = '#009E73',
+      'SH' = '#F0E442',
+      'SF' = '#E69F00',
+      'SE' = '#CC79A7',
+      'SD' = '#882255'
+    ),
+    na.value = "lightgrey"
+  ) +
+  labs(
+    title = 'Student Categories Ranked by Dropout Rate',
+    subtitle = "Some students may fall under multiple categories",
+    x = "Mean Dropout Rate (%)",
+    y = NULL
+  ) +
+  theme_minimal() +
+  geom_vline(xintercept = 5.2, linetype = "dashed", color = "#2170f2", linewidth = 1) +
+  theme(
+    axis.text.y = element_text(face = label_faces),
+    legend.position = "none"
+  )
+```
+
+```{r}
+cat_lab <- c(
+  'RB' = 'African American',
+  'RI' = 'American Indian or Alaska Native',
+  'RA' = 'Asian',
+  'RF' = 'Filipino',
+  'RH' = 'Hispanic or Latino',
+  'RD' = 'Not Reported [Race]',
+  'RP' = 'Pacific Islander',
+  'RT' = 'Two or More Races',
+  'RW' = 'White',
+  'GM' = 'Male',
+  'GF' = 'Female',
+  'GX' = 'Non-Binary Gender',
+  'GZ' = 'Missing Gender',
+  'SE' = 'English Learners',
+  'SD' = 'Students with Disabilities',
+  'SS' = 'Socioeconomically Disadvantaged',
+  'SM' = 'Migrant',
+  'SF' = 'Foster',
+  'SH' = 'Unhoused',
+  'TA' = 'Total'
+)
+
+# Target codes to bold and color
+bold_codes <- c('SF', 'SH', 'SE', 'SD', 'SS', 'SM')
+
+summary_df <- educ %>%
+  mutate(drop_rate_num = as.numeric(`Dropout (Rate)`)) %>%
+  group_by(ReportingCategory) %>%
+  summarise(
+    mean_drop_rate = mean(drop_rate_num, na.rm = TRUE),
+    n = sum(!is.na(drop_rate_num)),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    cat_ordered = fct_reorder(ReportingCategory, mean_drop_rate),
+    # Flag to distinguish target categories from others
+    is_target = ReportingCategory %in% bold_codes
+  )
+
+# Extract factor levels for dynamic y-axis bolding
+label_faces <- ifelse(levels(summary_df$cat_ordered) %in% bold_codes, "bold", "plain")
+
+summary_df %>%
+  ggplot(aes(x = mean_drop_rate,
+             y = cat_ordered,
+             fill = ReportingCategory)) +
+  geom_col() +
+  geom_text(
+    aes(label = ifelse(is_target, round(mean_drop_rate, 1), NA)
+        ),
+    hjust = -0.2,
+    size = 3
+  ) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.15))) +
+  scale_y_discrete(labels = cat_lab) +
+  scale_fill_manual(
+    values = c(
+      'SS' = 'grey50',
+      'SM' = 'grey50',
+      'SH' = '#2170f2',
+      'SF' = '#cc0000',
+      'SE' = '#2170f2',
+      'SD' = 'grey50'
+    ),
+    na.value = "lightgrey"
+  ) +
+  labs(
+    title = 'Student Categories Ranked by Dropout Rate',
+    subtitle = "Some students may fall under multiple categories",
+    x = "Mean Dropout Rate (%)",
+    y = NULL
+  ) +
+  theme_minimal() +
+  geom_vline(xintercept = 5.2, linetype = "dashed", color = "black", linewidth = 1) +
+  theme(
+    axis.text.y = element_text(face = label_faces),
+    legend.position = "none"
+  )
+```
+
+#### Dropout Rates: Charter vs No Charter Visualization
+
+```{r}
+cty_charter <- educ %>%
+  filter(
+    AggregateLevel == "C", 
+    ReportingCategory == "TA",
+    CharterSchool %in% c("Yes", "No"), 
+    DASS == "All"
+  ) %>%
+  mutate(
+    dropout = parse_number(as.character(`Dropout (Rate)`)),
+    cohort  = parse_number(as.character(CohortStudents))
+  ) %>%
+  filter(!is.na(dropout))
+
+charter_v_no <- ggplot(cty_charter, aes(x = dropout, y = fct_reorder(CountyName, dropout))) +
+  geom_point(aes(size = cohort, color = CharterSchool), alpha = 0.6) +
+  scale_color_manual(values = c("No" = "#2170f2", "Yes" = "#cc0000")) +
+  labs(
+    x = "Dropout rate (%)", 
+    y = "County", 
+    color = "Charter",
+    size = "Cohort size"
+  ) +
+  theme_minimal() +
+  theme(
+    panel.background = element_blank(),
+    plot.background  = element_blank(),
+    panel.grid.major = element_line(color = "grey80"),
+    panel.grid.minor = element_blank(),
+    strip.text       = element_text(face = "bold"),
+    plot.title       = element_text(face = "bold")
+  )
+print(charter_v_no)
+
+```
+
+#### Dropout rate gaps by student group Visualization
+
+```{r}
+prog <- educ %>%
+  filter(                            #filtering data
+    AggregateLevel == "C",
+    CharterSchool == "No",
+    DASS == "All",
+    ReportingCategory %in% c("TA","SE","SD","SS","SM","SF","SH")
+  ) %>%
+  mutate(                                         #turning values from these two columns into numeric values (as well as suppressing * values)
+    dropout = as.numeric(`Dropout (Rate)`),
+    cohort = as.numeric(CohortStudents),
+    ReportingCategory = relevel(factor(ReportingCategory), ref = "TA") #releveling ReportingCategory to make TA (total) the reference group
+  ) %>%
+  filter(!is.na(dropout), !is.na(cohort))     #dropping na values
+
+prog %>% count(ReportingCategory) #counting how many counties have a usable row for each reporting category
+
+m_prog <- lm(dropout ~ ReportingCategory + factor(CountyName),  #linear model of dropout rates against reporting categories + counties. factor(countyname) establishes each county as its own baseline so data is not distorted
+             data = prog, weights = cohort)  #weights=cohort weighs larger cohorts more
+```
+
+```{r}
+library(lmtest)
+library(sandwich)
+
+est <- coeftest(m_prog, vcov = vcovCL, cluster = prog$CountyName) #makes coefficient table. calculating standard errors by clustering by county
+ci  <- coefci(m_prog, vcov = vcovCL, cluster = prog$CountyName) #makes 95% confidence intervals
+
+coef_df <- data.frame(           #making a dataframe with columns for est, ci, and corresponding reporting category
+  reporting_category = rownames(est),  #keeping rows/columns from est and ci for our new dataframe
+  estimate = est[, "Estimate"],
+  lower = ci[, 1],
+  upper = ci[, 2]
+) %>%
+  filter(startsWith(reporting_category, "ReportingCategory")) %>%  #keeping rows that begin with ReportingCategory
+  mutate(
+    group = recode(sub("ReportingCategory", "", reporting_category),  #renaming groups and ordering by estimate values
+    SE = "English Learners",
+    SD = "Students with Disabilities",
+    SS = "Socioeconomically Disadvantaged",
+    SM = "Migrant",
+    SF = "Foster",
+    SH = "Unhoused"),
+    group = reorder(group, estimate)
+  )
+
+ggplot(coef_df, aes(x = estimate, y = group)) + #plotting model using ggplot
+  geom_vline(xintercept = 0, linetype = "dashed", color = "gray50") +
+  geom_pointrange(aes(xmin = lower, xmax = upper)) +
+  labs(
+    x = "Difference in dropout rate vs. all students (percentage points)",
+    y = NULL,
+    title = "Dropout rate gaps by student group",
+    subtitle = "Within-county comparison, weighted by cohort size"
+  ) +
+  theme_minimal()
+```
+
+#### Of all dropouts, students belonging to 1 or more groups vs none Visualization
+
+```{r}
+d <- educ %>%
+  filter(AggregateLevel == "T",
+         CharterSchool == "No",
+         DASS == "All",
+         ReportingCategory %in% c("TA","SE","SD","SS","SM","SF","SH")) %>%
+  mutate(drop_n = as.numeric(`Dropout (Count)`)) %>%
+  select(ReportingCategory, drop_n) %>%
+  pivot_wider(names_from = ReportingCategory, values_from = drop_n)
+
+d_pct_none <- d %>%
+  mutate(
+    largest_group    = pmax(SE, SD, SS, SM, SF, SH, na.rm = TRUE),
+    sum_of_groups    = SE + SD + SS + SM + SF + SH,
+    max_pct_in_none  = 100 * (TA - largest_group) / TA,
+    min_pct_in_none  = pmax(0, 100 * (TA - sum_of_groups) / TA)
+  )
+```
+
+```{r}
+bound <- d %>%
+    mutate(
+    largest_group   = pmax(SE, SD, SS, SM, SF, SH, na.rm = TRUE),
+    max_pct_in_none = 100 * (TA - largest_group) / TA,
+    pct_in_group    = 100 - max_pct_in_none
+  ) %>%
+  select(pct_in_group, max_pct_in_none) %>%
+  pivot_longer(everything(), names_to = "part", values_to = "pct") %>%
+  mutate(part = factor(part,
+                       levels = c("max_pct_in_none", "pct_in_group"),
+                       labels = c("The greatest possible share of students not in the 6 groups",
+                                  "At least this share is in one or more groups")))
+
+ggplot(bound, aes(x = pct, y = "All dropouts", fill = part)) +
+  geom_col(width = 0.5) +
+  geom_text(aes(label = sprintf("%.1f%%", pct)),
+            position = position_stack(vjust = 0.5),
+            color = "white", fontface = "bold") +
+  scale_fill_manual(values = c("The greatest possible share of students not in the 6 groups" = "gray60",
+                               "At least this share is in one or more groups" = "#ffd966"),
+                    name = NULL, guide = guide_legend(nrow = 2, byrow = TRUE)) +
+  scale_x_continuous(limits = c(0, 100), expand = c(0, 0)) +
+  labs(
+    x = "% of dropouts",
+    y = NULL,
+    title = "Of all dropouts, students belonging to 1 or more groups vs none",
+   ) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+#### Share of dropouts / Share of cohort Visualization
+
+```{r}
+group_labels <- c(
+  SE = "English Learners",
+  SD = "Students with Disabilities",
+  SS = "Socioeconomically Disadvantaged",
+  SM = "Migrant",
+  SF = "Foster",
+  SH = "Unhoused"
+)
+
+plot_df <- educ %>%
+  filter(AggregateLevel == "T", CharterSchool == "No", DASS == "All",
+         ReportingCategory %in% c("TA", names(group_labels))) %>%
+  mutate(
+    cohort = as.numeric(CohortStudents),
+    drop_n = as.numeric(`Dropout (Count)`),
+    `Share of cohort`   = 100 * cohort / cohort[ReportingCategory == "TA"],
+    `Share of dropouts` = 100 * drop_n / drop_n[ReportingCategory == "TA"],
+    group = group_labels[ReportingCategory]
+  ) %>%
+  filter(ReportingCategory != "TA")
+```
+
+```{r}
+plot_df %>%
+  mutate(ratio = `Share of dropouts` / `Share of cohort`) %>%
+  ggplot(aes(x = ratio, y = reorder(group, ratio), fill = group)) +
+  geom_col() +
+  scale_fill_manual(
+    values = c(
+      "English Learners"                = "#2170f2",
+      "Students with Disabilities"      = "#868686",
+      "Socioeconomically Disadvantaged" = "#868686",
+      "Migrant"                         = "#868686",
+      "Foster"                          = "#cc0000",
+      "Unhoused"                        = "#2170f2"
+    ),
+    guide = "none"
+  ) +
+  geom_vline(xintercept = 1, linetype = "dashed") +
+  labs(x = "Share of dropouts / Share of cohort", y = NULL) +
+  theme_minimal()
+```
+
+```{r}
+
+plot_df %>%
+  mutate(ratio = `Share of dropouts` / `Share of cohort`) %>%
+  ggplot(aes(x = ratio, y = reorder(group, ratio), fill = group)) +
+
+  geom_col() +
+
+  geom_text(
+    aes(label = paste0(round(ratio, 1), "x")),
+    hjust = -0.2,
+    size = 4
+  ) +
+
+  scale_x_continuous(limits = c(0, 5)) +
+
+  scale_fill_manual(
+    values = c(
+      "English Learners" = "#2170f2",
+      "Students with Disabilities" = "#868686",
+      "Socioeconomically Disadvantaged" = "#868686",
+      "Migrant" = "#868686",
+      "Foster" = "#cc0000",
+      "Unhoused" = "#2170f2"
+    ),
+    guide = "none"
+  ) +
+
+  geom_vline(xintercept = 1, linetype = "dashed") +
+
+  labs(
+    title = "Overrepresentation Among Dropouts by Student Group",
+    x = "Share of Dropouts / Share of Cohort",
+    y = NULL,
+    caption = "Dashed line indicates equal representation (ratio = 1)."
+  ) +
+
+  theme_minimal() +
+  theme(
+  axis.text.y = element_text(size = 14)
+)
+
+```
+
+#### Student Group Percentages vs. Overall District Dropout Rates Visualization
+
+Type Variable
+
+DV Overall District Dropout Rate (%)
+
+IV 1 Foster Youth Share (%)
+
+IV 2 Homeless Student Share (%)
+
+IV 3 English Learner Share (%)
+
+```{r}
+# Prepare district-level data
+district_data <- educ %>%
+  filter(
+    AggregateLevel == "D",
+    trimws(CharterSchool) == "No",
+    DASS == "All",
+    ReportingCategory %in% c("TA", "SF", "SH", "SE")) %>%
+  
+  # Convert to numeric
+  mutate(cohort = as.numeric(CohortStudents),
+         rate = as.numeric(`Dropout (Rate)`)) %>%
+  
+  # Select relevant variables
+  select(
+    CountyName,
+    DistrictCode,
+    DistrictName,
+    ReportingCategory,
+    cohort,
+    rate
+  ) %>%
+  
+  # Reshape data (one row per district)
+  pivot_wider(
+    names_from = ReportingCategory, values_from = c(cohort, rate)
+  ) %>%
+  
+  # Calculate student group percentages
+  mutate(
+    overall_rate = rate_TA,
+    foster_share = 100 * cohort_SF / cohort_TA,
+    homeless_share = 100 * cohort_SH / cohort_TA,
+    english_share = 100 * cohort_SE / cohort_TA)
+
+```
+
+```{r}
+# Prepare data for scatterplot
+plot_data <- district_data %>%
+  filter(cohort_TA > 0, between(overall_rate, 0, 100)) %>%
+  pivot_longer(
+    c(foster_share, homeless_share, english_share),
+    names_to = "group", values_to = "share") %>%
+  filter(between(share, 0, 100))
+
+# Identify outliers using 1.5 x IQR
+plot_data <- plot_data %>%
+  group_by(group) %>%
+  mutate(
+    x1 = quantile(share, 0.25), x3 = quantile(share, 0.75),
+    y1 = quantile(overall_rate, 0.25), y3 = quantile(overall_rate, 0.75),
+    
+    outlier = share < x1 - 1.5 * (x3 - x1) |
+      share > x3 + 1.5 * (x3 - x1) |
+      overall_rate < y1 - 1.5 * (y3 - y1) |
+      overall_rate > y3 + 1.5 * (y3 - y1)) %>%
+  ungroup() %>%
+  mutate(
+    group = factor(
+      group,
+      levels = c("foster_share", "homeless_share", "english_share"),
+      labels = c("Foster Youth", "Unhoused Students", "English Learners")
+    )
+  )
+```
+
+```{r}
+# Scatterplot
+ggplot(plot_data, aes(x = share, y = overall_rate)) +
+
+  geom_point(color = "gray60", alpha = 0.65, size = 1.5) +
+
+  # With outliers
+  geom_smooth(
+    aes(color = "With Outliers"),
+    method = "lm",
+    formula = y ~ x,
+    se = FALSE,
+    linetype = "dashed"
+  ) +
+
+  # Without outliers
+  geom_smooth(
+    data = filter(plot_data, !outlier),
+    aes(color = "Without Outliers"),
+    method = "lm",
+    formula = y ~ x,
+    se = FALSE
+  ) +
+
+
+scale_color_manual(
+  name = NULL,
+  values = c(
+    "With Outliers" = "red",
+    "Without Outliers" = "blue"
+  )
+) +
+
+scale_linetype_manual(
+  name = NULL,
+  values = c(
+    "With Outliers" = "dashed",
+    "Without Outliers" = "solid"
+  )
+) +
+
+
+  facet_wrap(~ group, scales = "fixed") +
+
+  labs(
+  title = "Student Group Percentages vs. Overall District Dropout Rates",
+  x = "Students in Each Group (% of District Cohort)",
+  y = "Overall District Dropout Rate (%)",
+  caption = "Note: Outliers were identified using the 1.5 × IQR rule on either axis.") +
+
+  theme_minimal(base_size = 13) +
+  theme(
+    legend.position = "bottom",
+    panel.grid.minor = element_blank(),
+    strip.text = element_text(face = "bold"),
+    plot.title = element_text(face = "bold")
+  )
+```
+
+```{r}
+
+# Foster Youth
+foster_with <- lm(overall_rate ~ share,
+                  data = filter(plot_data, group == "Foster Youth"))
+
+foster_without <- lm(overall_rate ~ share,
+                     data = filter(plot_data,
+                                   group == "Foster Youth", !outlier))
+
+summary(foster_with)
+summary(foster_without)
+
+
+# Unhoused Students
+unhoused_with <- lm(overall_rate ~ share,
+                    data = filter(plot_data, group == "Unhoused Students"))
+
+unhoused_without <- lm(overall_rate ~ share,
+                       data = filter(plot_data,
+                                     group == "Unhoused Students", !outlier))
+
+summary(unhoused_with)
+summary(unhoused_without)
+
+
+# English Learners
+english_with <- lm(overall_rate ~ share,
+                   data = filter(plot_data, group == "English Learners"))
+
+english_without <- lm(overall_rate ~ share,
+                      data = filter(plot_data,
+                                    group == "English Learners", !outlier))
+
+summary(english_with)
+summary(english_without)
+
+```
+
+```{r}
+plot_data %>%
+  group_by(group) %>%
+  summarise(
+    With_Outliers = round(
+      coef(lm(overall_rate ~ share))[2], 3
+    ),
+    Without_Outliers = round(
+      coef(lm(overall_rate[!outlier] ~ share[!outlier]))[2], 3
+    )
+  )
+```
+
+#### Raw Dropout Numbers by Group Visualization
+
+```{r}
+d <- educ %>%
+  filter(AggregateLevel == "T",
+         CharterSchool == "No",
+         DASS == "All",
+         ReportingCategory %in% c("TA","SE","SD","SS","SM","SF","SH")) %>%
+  mutate(drop_n = as.numeric(`Dropout (Count)`)) %>%
+  select(ReportingCategory, drop_n) %>%
+  pivot_wider(names_from = ReportingCategory, values_from = drop_n)
+
+d_pct_none <- d %>%
+  mutate(
+    largest_group    = pmax(SE, SD, SS, SM, SF, SH, na.rm = TRUE),
+    sum_of_groups    = SE + SD + SS + SM + SF + SH,
+    max_pct_in_none  = 100 * (TA - largest_group) / TA,
+    min_pct_in_none  = pmax(0, 100 * (TA - sum_of_groups) / TA)
+  )
+
+d_long <- d %>%
+  pivot_longer(everything(), names_to = "ReportingCategory", values_to = "drop_n")
+
+d_long %>%
+  ggplot(aes(x = drop_n, y = reorder(ReportingCategory, drop_n))) +
+  geom_col(fill = "#a47fa7") +
+  labs(x = "Raw Dropout Numbers", y = "Groups") +
+  theme_bw()
+```
+
+```{r}
+plot_data %>%
+  group_by(group) %>%
+  summarise(
+    With_Outliers = round(
+      coef(lm(overall_rate ~ share))[2], 3
+    ),
+    Without_Outliers = round(
+      coef(lm(overall_rate[!outlier] ~ share[!outlier]))[2], 3
+    )
+  )
+```

@@ -1,0 +1,32 @@
+---
+pagetitle: "California High School Dropout Rates"
+page-layout: full
+format:
+  html:
+    css: styles.css
+---
+
+::: {.hero}
+# California High School Dropout Rates Across 6 Vulnerable Groups
+
+[View slides](#slides) · [Read the full memo](dropout_memo.pdf) · [Reproducible Code](dropout_code.qmd)
+:::
+
+## Slides {#slides}
+
+<iframe src="dropout_slides.html" width="100%" height="650"></iframe>
+
+## Team
+
+::: {layout-ncol=4}
+
+**Sofia Abbas**
+
+**Minkyung (Anne) Kim**
+
+**Aamir Haq**
+
+**Vy Nguyen**
+:::
+
+Data source: California Department of Education.

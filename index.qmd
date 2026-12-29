@@ -9,7 +9,7 @@ page-layout: full
 
 [![](images/goodreads.png)](https://sofiabbas17-cmyk.github.io/Goodreads-Team/)
 
-![](images/dropout.png)
+[![](images/dropout.png)](dropout_rates.qmd)
 :::
 
 ::: {layout-ncol=3}
