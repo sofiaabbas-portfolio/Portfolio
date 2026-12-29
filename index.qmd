@@ -665,7 +665,7 @@ ggplot(prev, aes(factor(fiscal_year), fct_rev(urban_category), fill = share)) +
   scale_x_discrete(expand = expansion(add = c(0, 1.3))) +
   coord_cartesian(clip = "off") +
   labs(x = NULL, y = NULL,
-       title = "Bookmobile adoption during and after the pandemic diverged\nsharply across urbanicity types",
+       title = "Bookmobile adoption during and after the pandemic diverged\nsharply across urbanicity types.",
        subtitle = "Share of California Libraries Operating a Bookmobile | 2019-2023",
        caption = lib_caption) +
   theme_library() +
