@@ -1,0 +1,679 @@
+---
+title: "California Public Libraries Before and After the Pandemic"
+author: "Muhammad Ghifariyadi, Sofia Abbas, Justin Lau, AJ Jiang"
+format:
+  html:
+    toc: true
+    code-fold: true
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+## Key findings
+
+- Library visits in 2023 were still at least 28% below 2019 in every type of area.
+- 46 of 57 counties reduced programs per resident.
+- Electronic circulation grew, but total circulation has not returned to pre-pandemic levels.
+
+# Introduction
+### Group members: Muhammad Ghifariyadi, Sofia Abbas, Justin Lau, AJ Jiang
+# Research Questions:
+
+**Research Question 1** : Have Californian libraries’ spending and operations recovered post-pandemic by 2023?
+
+**Research Question 2** : How have Californian libraries’ program implementation and reach changed in response to COVID-19?
+
+**Research Question 3** : What innovations in remote, mobile, and targeted programming have Californian Libraries implemented to reach their constituents?
+
+## Shared theme
+
+```{r}
+library(tidyverse)
+library(scales)
+library_df <- read.csv('imls_public_libraries_2009_2023.csv')
+lib_urbanicity <- library_df |>
+#looking at urbanicity types over the buckets
+    mutate(
+    urban_category = case_when(
+      str_detect(urbanicity, "^1") ~ "City",
+      str_detect(urbanicity, "^2") ~ "Suburb",
+      str_detect(urbanicity, "^3") ~ "Town",
+      str_detect(urbanicity, "^4") ~ "Rural",
+      TRUE ~ "Other"
+    ),
+    # Child-oriented resource shares & per-capita rates
+    #proportion of children's / total circulation shows if the library is prioritizing books for kids
+    child_circ_share = circulation_childrens / circulation_total,
+
+    #looking at the data there are 0 and NAs in branch_libraries, found this formula for fixing this so it does not break
+    hours_per_branch = hours_open / pmax(1, branch_libraries + 1),
+
+    #looking over Kerry's notes, we need to be wary of program_attendance factors
+    #but this will tell us how young adult program attendance is doing in proportion to service population
+    ya_attendance_per_1k = (program_attendance_young_adult / service_area_population) * 1000,
+    
+    #computer use per capita to see if these resources are available
+    comp_uses_per_capita = public_computer_uses / service_area_population
+  )
+
+  #ended up playing with different visualizations using bookmobiles as a metric to understand access to other programs / outlets.
+#did not include for sake of space, that is why there are a bunch of unused columns
+ca <- library_df |>
+  filter(state_abbr == "CA", fiscal_year %in% 2019:2023) |> #filter to dataset needed
+  mutate(
+    urban_category = case_when(
+      str_starts(urbanicity, "1") ~ "City",
+      str_starts(urbanicity, "2") ~ "Suburb",
+      str_starts(urbanicity, "3") ~ "Town",
+      str_starts(urbanicity, "4") ~ "Rural",
+      TRUE ~ NA_character_
+    ), #same editing as before
+    urban_category = factor(urban_category, levels = c("City", "Suburb", "Town", "Rural")), #as factor
+    has_bookmobile = bookmobiles > 0, #flag if has bookmobile
+    outlets_per_100k = (branch_libraries + 1) / service_area_population * 1e5, # branch libraries per 100k of service population
+    hours_per_capita = hours_open / service_area_population, # hours per capita
+    visits_per_capita = visits / service_area_population
+  ) |>
+  filter(!is.na(urban_category), service_area_population > 0)
+
+prev <- ca |>
+group_by(fiscal_year, urban_category) |>
+summarise(n = n(),
+n_bm = sum(has_bookmobile, na.rm = TRUE),
+share = n_bm / n, .groups = "drop")
+```
+
+```{r}
+
+
+# ---- Chart style (self-contained, so this cell runs on its own) ----
+lib_colors  <- c(navy = "#253044", red = "#B85450", teal = "#328C92", brown = "#8C6D46",
+                 muted = "#707781", grid = "#E6E8EC", band = "#ECEDF0")
+label_mil   <- label_number(scale = 1e-6, suffix = "M")
+lib_caption <- "Data source: IMLS Public Libraries Survey"
+covid_band  <- function() annotate("rect", xmin = 2020, xmax = 2021, ymin = -Inf, ymax = Inf,
+                                   fill = lib_colors[["band"]], alpha = 0.7)
+theme_library <- function() {
+  theme_minimal(base_size = 13) +
+    theme(panel.grid.minor = element_blank(), panel.grid.major.x = element_blank(),
+          panel.grid.major.y = element_line(color = "grey88", linetype = "dashed", linewidth = 0.35),
+          axis.ticks = element_blank(), axis.text = element_text(color = lib_colors[["muted"]]),
+          axis.text.x = element_text(face = "bold"),
+          axis.title.y = element_text(color = lib_colors[["navy"]], face = "bold", size = rel(0.85), margin = margin(r = 10)),
+          plot.title.position = "plot", plot.caption.position = "plot",
+          plot.title = element_text(face = "bold", size = rel(1.15), color = lib_colors[["navy"]], margin = margin(b = 6)),
+          plot.subtitle = element_text(color = lib_colors[["muted"]], size = rel(0.85), lineheight = 1.25, margin = margin(b = 14)),
+          plot.caption = element_text(color = lib_colors[["muted"]], size = rel(0.7), hjust = 0, margin = margin(t = 12)),
+          plot.margin = margin(20, 25, 15, 20), plot.background = element_rect(fill = "white", color = NA))
+}
+# --------------------------------------------------------------------
+```
+
+## Reading in the Data
+
+```{r}
+library(tidyverse)
+library(sf)
+library(tigris)
+
+options(tigris_use_cache = TRUE)
+```
+
+```{r}
+library_data <- read.csv('imls_public_libraries_2009_2023.csv')
+```
+
+## Research Question 1: Have Californian Libraries’ spending and operations recovered post-pandemic by 2023?
+
+
+### Data Preparation
+
+We create a new dataframe (`lib_finance`) from the IMLS Public Libraries Survey data for California from 2019 to 2023. We filter out missing or invalid values and calculate additional metrics, such as financial ratios and per-capita measures, to make the data easier to use for further financial analysis.
+
+```{r}
+# Prepare financial data for California libraries
+library(tidyverse)
+library(scales)
+
+lib_finance <- library_data %>%
+  filter(
+    state_abbr == "CA", 
+    fiscal_year %in% 2019:2023,
+    !is.na(revenue_total),
+    !is.na(opex_total),
+    !is.na(service_area_population),
+    !is.na(circulation_total),
+    revenue_total > 0,
+    opex_total >= 0,
+    service_area_population > 0,
+    circulation_total >= 0
+  ) %>%
+  mutate(
+    expense_ratio = opex_total / revenue_total,
+    revenue_per_capita = revenue_total / service_area_population,
+    spending_per_capita = opex_total / service_area_population,
+    circulation_per_capita = circulation_total / service_area_population,
+    financial_status = if_else(
+      expense_ratio > 1,
+      "Unhealthy",
+      "Healthy"
+    )
+  )
+```
+
+### Chart 1.1: Library Spending by Category
+
+Chart 1 shows how California public libraries' operating spending changed from 2019 to 2023 across three categories: staff, print collections, and electronic collections. Each category is shown relative to its own 2019 value, so 100% means spending stayed the same as in 2019. All amounts are adjusted for inflation to 2023 dollars using the BLS Consumer Price Index (CPI-U), so the changes reflect real spending rather than rising prices.
+
+```{r}
+library(tidyverse); library(scales)
+navy <- "#253044"; muted <- "#707781"
+
+categories <- c(opex_total                 = "Total operating",
+                opex_staff                 = "Staff",
+                opex_collection_print      = "Print collection",
+                opex_collection_electronic = "Electronic collection",
+                opex_other                 = "Other operating")
+cols <- c("Total operating" = navy, "Staff" = "#B85450", "Print collection" = "#8C6D46",
+          "Electronic collection" = "#328C92", "Other operating" = "#7A6C9B")
+
+cpi <- tibble(fiscal_year = 2019:2023, cpi = c(255.657, 258.811, 270.970, 292.655, 304.702))
+
+spend <- library_data %>%
+  filter(state_abbr == "CA", fiscal_year %in% 2019:2023) %>%
+  group_by(fiscal_year) %>%
+  summarise(across(all_of(names(categories)), \(x) sum(x, na.rm = TRUE)), .groups = "drop") %>%
+  pivot_longer(-fiscal_year, names_to = "var", values_to = "nominal") %>%
+  left_join(cpi, by = "fiscal_year") %>%
+  mutate(dollars = nominal * cpi[fiscal_year == 2023][1] / cpi) %>%   # inflation-adjusted, in 2023 dollars
+  mutate(category = factor(categories[var], levels = categories)) %>%
+  # Each category divided by its own 2019 value, so 100% = same as 2019
+  group_by(category) %>% arrange(fiscal_year, .by_group = TRUE) %>%
+  mutate(pct_of_2019 = dollars / first(dollars)) %>% ungroup()
+
+total_2023 <- spend %>% filter(category == "Total operating", fiscal_year == 2023) %>% pull(pct_of_2019)
+spend <- spend %>% filter(category %in% c("Staff", "Print collection", "Electronic collection"))
+
+ends <- spend %>%
+  filter(fiscal_year == 2023) %>%
+  arrange(pct_of_2019) %>%
+  mutate(label_y = accumulate(pct_of_2019, ~ max(.y, .x + 0.1)),   # two-line labels need ~10 points of space
+         label = paste0(category, "  ", percent(pct_of_2019, accuracy = 1),
+                        "\n", dollar(dollars, scale = 1e-6, suffix = "M", accuracy = 1), " in 2023"))
+
+y_top <- max(1.2, max(spend$pct_of_2019) * 1.1)
+
+options(repr.plot.width = 11, repr.plot.height = 7)
+ggplot(spend, aes(fiscal_year, pct_of_2019, color = category)) +
+  annotate("rect", xmin = 2020, xmax = 2021, ymin = -Inf, ymax = Inf, fill = "#ECEDF0", alpha = 0.7) +
+  annotate("text", x = 2020.5, y = y_top * 0.97, label = "COVID-19", color = muted, size = 3.5, fontface = "bold") +
+  geom_hline(yintercept = 1, color = "grey40", linewidth = 0.5) +
+  annotate("text", x = 2023.5, y = 1.02, label = "2019 level", hjust = 0, vjust = 0, color = "grey40", size = 3.2) +
+  geom_line(linewidth = 1.2) +
+  geom_point(shape = 21, fill = "white", size = 2.4, stroke = 1.2) +
+  geom_text(data = ends, aes(x = 2023.12, y = label_y, label = label),
+            hjust = 0, size = 2.5, fontface = "bold", lineheight = 0.95) +
+  scale_color_manual(values = cols, guide = "none") +
+  scale_x_continuous(breaks = 2019:2023, expand = expansion(add = c(0.15, 1.6))) +
+  scale_y_continuous("% of 2019 level", labels = percent_format(accuracy = 1),
+                     limits = c(0, y_top), breaks = seq(0, y_top, 0.25), expand = c(0, 0)) +
+  coord_cartesian(clip = "off") +
+  labs(title = "After inflation, spending on staff and print fell,\nand only digital grew.",
+       subtitle = paste0("Each category relative to its own 2019 value (100% = same as 2019).\nDigital is small next to staff, ",
+                         "so total operating spending ended at ", percent(total_2023, accuracy = 1), " of 2019"),
+       x = NULL,
+       caption = "Data source: IMLS Public Libraries Survey. Inflation-adjusted to 2023 dollars using BLS CPI-U annual averages.") +
+  theme_minimal(base_size = 13) +
+  theme(panel.grid.minor = element_blank(), panel.grid.major.x = element_blank(),
+        panel.grid.major.y = element_line(color = "grey88", linetype = "dashed", linewidth = 0.35),
+        axis.text = element_text(color = muted), axis.text.x = element_text(face = "bold"),
+        axis.title.y = element_text(color = navy, face = "bold", margin = margin(r = 10)),
+        plot.title.position = "plot", plot.caption.position = "plot",
+        plot.title = element_text(face = "bold", size = 15, color = navy, margin = margin(b = 6)),
+        plot.subtitle = element_text(color = muted, size = 10.5, margin = margin(b = 14)),
+        plot.caption = element_text(color = muted, hjust = 0, lineheight = 1.3, margin = margin(t = 10)),
+        plot.margin = margin(20, 25, 15, 20), plot.background = element_rect(fill = "white", color = NA))
+```
+
+#### Chart 1.1 Takeaway
+
+After adjusting for inflation, **library spending moved in the same direction as library activity**. Spending on **staff fell to 93%** of its 2019 level and spending on **print collections fell to 74%**, matching the drop in visits and physical borrowing. The only category that grew was **electronic collections, which reached 128%** of its 2019 level, following the shift toward digital borrowing.
+
+However, digital spending is small compared to staff costs (**$85M vs. $1.2B in 2023**), so its growth did not offset the overall decline. **Total operating spending ended at 95% of its 2019 level.** Together with the earlier charts, this suggests that libraries stayed financially stable but are spending less in real terms as in-person activity remains below pre-COVID levels.
+
+### Chart 1.2: Branch Library Change between 2019 - 2023
+This choropleth map looks at the number of branch libraries within a county, in relation to the population of that county. By looking at this ratio, we're able to see the proportion of programs to the amount of branch libraries at a county level. **There was one outlier in the data, with Los Angeles County being around 3x more than the next county**, San Diego. To prevent any skewing of the data, Los Angeles was removed from the legend and is left as grey. 
+
+```{r}
+# Filtering for data within California from 2019-2023
+program_data <- library_data %>%
+    filter(fiscal_year == 2023, state_abbr == 'CA') %>%
+    group_by(state_abbr, county_name, county_fips) %>%
+    summarise(across(where(is.numeric) & !c(fiscal_year, longitude, latitude),
+                     \(x) sum(x, na.rm = TRUE)), .groups = 'drop')
+
+head(program_data)
+```
+
+```{r}
+us_counties_with_insets <- counties(cb = TRUE) %>%
+    filter(STATEFP < 60) %>%
+    shift_geometry(preserve_area = TRUE)
+```
+
+```{r}
+us_counties_with_insets <- us_counties_with_insets %>%
+    mutate(county_fips = as.numeric(GEOID))
+
+program_data <- program_data %>%
+    mutate(county_fips = as.numeric(county_fips))
+
+programs_by_counties <- us_counties_with_insets %>%
+  left_join(program_data, by = join_by(county_fips))
+```
+
+```{r}
+filter_data <- library_data %>%
+  filter(fiscal_year %in% 2019:2023) %>%
+  filter(state_abbr == "CA") %>%
+  group_by(fiscal_year, county_name) %>%
+  summarise(across(where(is.numeric), \(x) sum(x, na.rm = TRUE)), .groups = "drop") %>%
+  pivot_longer(
+    cols = c(program_attendance_total, program_attendance_young_adult, registered_users), 
+    names_to = 'Attendance_To_Registered_Users', 
+    values_to = 'Attendance'
+  )
+
+head(filter_data)
+```
+
+```{r}
+library(tidyverse); library(scales); library(sf)
+navy <- "#253044"; muted <- "#707781"
+
+county_years <- library_data %>%
+  filter(state_abbr == "CA", fiscal_year %in% c(2019, 2023)) %>%
+  group_by(fiscal_year, county_fips) %>%
+  summarise(programs = sum(programs_total, na.rm = TRUE),
+            branches = sum(branch_libraries, na.rm = TRUE),
+            population = sum(service_area_population, na.rm = TRUE), .groups = "drop") %>%
+  mutate(county_fips = as.numeric(county_fips),
+         programs_per_1k   = programs / population * 1000,
+         branches_per_100k = branches / population * 1e5)
+
+ca_years <- us_counties_with_insets %>%
+  filter(STATEFP == "06") %>%
+  inner_join(county_years, by = "county_fips")
+
+declines <- county_years %>%
+  select(county_fips, fiscal_year, programs_per_1k) %>%
+  pivot_wider(names_from = fiscal_year, values_from = programs_per_1k, names_prefix = "y") %>%
+  mutate(declined = y2023 < y2019)
+n_down  <- sum(declines$declined, na.rm = TRUE)
+n_total <- sum(!is.na(declines$declined))
+
+highlight_groups <- list(
+  north   = c("Siskiyou", "Shasta", "Trinity"),
+  central = c("Fresno", "Merced", "San Benito", "Monterey", "Stanislaus"),
+  south   = c("Los Angeles", "San Bernardino")
+)
+highlight_shapes <- ca_years %>%
+  filter(fiscal_year == 2023) %>%
+  mutate(group = map_chr(NAME, ~ names(highlight_groups)[map_lgl(highlight_groups, \(g) .x %in% g)][1])) %>%
+  filter(!is.na(group)) %>%
+  group_by(group, fiscal_year) %>%
+  summarise(geometry = st_union(geometry), .groups = "drop")   # merge each group into one shape
+
+draw_pair <- function(var, legend, title, subtitle, outline = NULL) {
+  breaks <- unique(signif(quantile(ca_years[[var]], c(0.2, 0.4, 0.6, 0.8), na.rm = TRUE), 2))
+  ggplot(ca_years) +
+    geom_sf(aes(fill = .data[[var]]), color = "white", linewidth = 0.2) +
+    { if (!is.null(outline)) geom_sf(data = outline, fill = NA, color = "#C0392B", linewidth = 0.9) } +
+    geom_sf_text(aes(label = NAME), fun.geometry = sf::st_point_on_surface,
+                 size = 1.9, color = "grey15", check_overlap = TRUE) +
+    facet_wrap(~ fiscal_year) +
+    scale_fill_fermenter(palette = "YlGnBu", direction = 1, breaks = breaks, name = legend) +
+    labs(title = title, subtitle = subtitle, caption = "Data source: IMLS Public Libraries Survey") +
+    theme_void(base_size = 13) +
+    theme(strip.text = element_text(face = "bold", size = 14, color = navy),
+          plot.title = element_text(face = "bold", color = navy,
+                          lineheight = 1.1, margin = margin(b = 12)),
+          plot.subtitle = element_text(color = muted, margin = margin(b = 10)),
+          plot.caption = element_text(color = muted, hjust = 0))
+}
+options(repr.plot.width = 14, repr.plot.height = 8.5)
+#print(draw_pair("programs_per_1k", "Programs per\n1,000 residents",
+ #               title = paste0(n_down, " of ", n_total, " California counties reduced programs implemented per resident"),
+  #              subtitle = "Library programs per 1,000 residents, 2019 vs 2023. Red outline: examples of large drops",
+   #             outline = highlight_shapes))
+print(draw_pair("branches_per_100k", "Branch libraries per\n100,000 residents",
+                title = "Between 2019 and 2023, branch libraries\nper resident stayed about the same.",
+                subtitle = "Branch libraries per 100,000 residents by county, 2019 vs 2023"))
+```
+
+#### Graph 1.2 Takeaway:
+Despite Graph 1.1 indicating that there is a divestment in budget in physical resources. closing, in this Choropleth you can see that the overall number of branch libraries per 100,000 residents remains around the same between 2019 and 2023. This indicates that libraries are not necessarily closing due to divestment.
+
+#### Chart 1.3: Hours Open in terms of % of 2019 values
+We measure annual operating hours relative to 2019 baselines to evaluate post-pandemic recovery of operating hours of Californian libraries across urbanicity type. The total number of hours open is a critical indicator for families who depend on libraries for safe daytime enrichment and supervision.
+
+```{r}
+# Uses the shared chart style cell above
+hours_recovery_yovery <- lib_urbanicity |>
+  filter(fiscal_year >= 2019) |>
+  group_by(urban_category, fiscal_year) |>
+  #look at total hours, by year
+  summarize(total_hours = sum(hours_open, na.rm = TRUE), .groups = "drop_last") |>
+  #add every year-row the base of 2019 so we can graph against
+  mutate(base_2019 = total_hours[fiscal_year == 2019], #recovery by year
+         recovery_pct = (total_hours / base_2019) * 100) |>
+  ungroup()
+
+# End-of-line labels with the 2023 value, stacked downward (away from the 100% line)
+ends <- hours_recovery_yovery |>
+  filter(fiscal_year == max(fiscal_year)) |>
+  arrange(desc(recovery_pct)) |>
+  mutate(label_y = accumulate(recovery_pct, ~ min(.y, .x - 2.5)) + 2,
+         label = paste0(urban_category, "  ", round(recovery_pct), "%"))
+
+area_cols <- c(City = lib_colors[["navy"]], Suburb = lib_colors[["teal"]],
+               Town = lib_colors[["brown"]], Rural = lib_colors[["red"]])
+
+options(repr.plot.width = 11, repr.plot.height = 6.5)
+ggplot(hours_recovery_yovery, aes(x = fiscal_year, y = recovery_pct, color = urban_category)) +
+  covid_band() +
+  geom_hline(yintercept = 100, color = "grey45", linewidth = 0.5) +
+  annotate("text", x = 2019, y = 100, label = "2019 level", hjust = 0, vjust = -0.6, color = "grey45", size = 3.3) +
+  geom_line(linewidth = 1) +
+  geom_point(shape = 21, fill = "white", size = 2.2, stroke = 1.1) +
+  geom_text(data = ends, aes(x = fiscal_year + 0.1, y = label_y, label = label),
+            hjust = 0, vjust = 0.5, size = 3.3, fontface = "bold") +
+  scale_color_manual(values = area_cols, guide = "none") +
+  scale_x_continuous(breaks = 2019:2023, expand = expansion(add = c(0.15, 0.9))) +
+  scale_y_continuous(labels = function(x) paste0(x, "%")) +
+  coord_cartesian(clip = "off") +
+  labs(
+    title = "CA library operating hours rebounded strongly across all urbanicity\ntypes by FY2023, but remained below pre-pandemic baselines.",
+    subtitle = "Library Operating Hours as % of 2019 | 2019 - 2023",
+    x = NULL,
+    y = "Operating Hours (% of 2019 Baseline)",
+    caption = lib_caption
+  ) +
+  theme_library()
+```
+
+#### Takeaway 1.3:
+Library operating hours plummeted across all urbanicity types at the onset of the pandemic, with City and Suburb systems experiencing the steepest declines and hitting their lowest points in FY2021. While all groups have recovered to above 93% by FY2023, none had fully returned to 100% of their 2019 baseline hours.
+
+## Research Question 2: How have Californian Libraries’ program implementation and reach changed in response to COVID-19?
+
+
+### Chart 2.1: Visits to Libraries by Urbanicity
+Chart 2.1 illustrates the total number of visits to California public libraries in the years 2019 and 2023 (pre and post pandemic), after aggregating by urbanicity. The original data set categorizes urbanicity using subgroups of City, Suburb, Town, and Rural. In the following charts, we have collapsed urbanicity levels down into the 4 major categories. This chart also shows us the percentage change in total visits between the two years. This was calculated by subtracting 2019 total visits from 2023 total visits, dividing by 2019 visits, and finally converting into a percentage.
+
+```{r}
+
+
+label_mil <- label_number(scale = 1e-6, accuracy = 0.1, suffix = "M")
+label_pct <- percent_format(accuracy = 1)
+visits_change <- library_data %>%
+  filter(state_name == "California", fiscal_year %in% c(2019, 2023)) %>%
+  mutate(urbanicity = case_when(
+    str_starts(urbanicity, "1") ~ "City",
+    str_starts(urbanicity, "2") ~ "Suburb",
+    str_starts(urbanicity, "3") ~ "Town",
+    str_starts(urbanicity, "4") ~ "Rural")) %>%
+  filter(!is.na(urbanicity)) %>%
+  group_by(urbanicity, fiscal_year) %>%
+  summarise(visits = sum(visits, na.rm = TRUE), .groups = "drop") %>%
+  pivot_wider(names_from = fiscal_year, values_from = visits, names_prefix = "y") %>%
+  mutate(change = y2023 / y2019 - 1,
+         # Area name with total visits underneath, used as the axis label
+         label = paste0(urbanicity, "\n", label_mil(y2019), " to ", label_mil(y2023), " visits"),
+         label = fct_reorder(label, change, .desc = TRUE))   # biggest drop at the top
+
+# Where the lost visits are in absolute terms (cities are much bigger than rural areas)
+lost      <- visits_change %>% mutate(lost = y2019 - y2023)
+city_lost <- lost$lost[lost$urbanicity == "City"]
+total_lost <- sum(lost$lost)
+
+options(repr.plot.width = 11, repr.plot.height = 6.5)
+ggplot(visits_change, aes(x = change, y = label)) +
+  geom_vline(xintercept = 0, color = "grey45", linewidth = 0.6) +
+  annotate("text", x = 0, y = Inf, label = "2019 level", hjust = 1.1, vjust = -0.6, color = "grey45", size = 3.4) +
+  geom_segment(aes(x = 0, xend = change, yend = label), color = lib_colors[["red"]], linewidth = 1.4, alpha = 0.35) +
+  geom_point(color = lib_colors[["red"]], size = 5) +
+  geom_text(aes(label = percent(change, accuracy = 1)), hjust = 1.5,
+            color = lib_colors[["red"]], fontface = "bold", size = 4.4) +
+  scale_x_continuous("Change in total visits from 2019 to 2023", labels = label_pct,
+                     limits = c(-0.7, 0.03), breaks = seq(-0.6, 0, 0.2), expand = c(0, 0)) +
+  coord_cartesian(clip = "off") +
+  labs(y = NULL,
+       title = "Library visits are still below 2019 everywhere.",
+       subtitle = paste0("Change in total visits from 2019 to 2023, by type of area, California.\n",
+                         "In absolute terms, city libraries account for ", percent(city_lost / total_lost, accuracy = 1),
+                         " of the ", label_mil(total_lost), " visits lost"),
+       caption = lib_caption) +
+  theme_library() +
+  theme(panel.grid.major.y = element_blank(),
+        panel.grid.major.x = element_line(color = "grey88", linetype = "dashed", linewidth = 0.35),
+        axis.text.y = element_text(face = "bold", size = rel(1), color = lib_colors[["navy"]], lineheight = 1.2, hjust = 0),
+        axis.title.x = element_text(color = lib_colors[["muted"]], size = rel(0.85), margin = margin(t = 10)))
+```
+
+#### Chart 2.1 Takeaway:
+
+These results tell us that across all urbanicity types, library visits in 2023 are still down by at least 28% from 2019. This suggests that libraries have not fully recovered from the effects of the pandemic. Towns have experienced the most extreme decline at -56.6%, followed by cities, suburbs, and finally rural areas.
+
+
+### Chart 2.2: Programs Implemented per 1,000 residents
+Chart 2.2 illustrates the total number of programs sessions implemented per 1,000 visits by county in 2019 and 2023 in each Californian county.
+
+```{r}
+options(repr.plot.width = 14, repr.plot.height = 8.5)
+print(draw_pair("programs_per_1k", "Programs per\n1,000 residents",
+                title = paste0(n_down, " of ", n_total, " California counties reduced programs\nimplementated per resident."),
+                subtitle = "Library programs per 1,000 residents, 2019 vs 2023. Red\noutline: examples of large drops.",
+                outline = highlight_shapes))
+#print(draw_pair("branches_per_100k", "Branch libraries per\n100,000 residents",
+ #               title = "Between 2019 and 2023, Branch libraries per resident stayed about the same",
+  #              subtitle = "Branch libraries per 100,000 residents by county, 2019 vs 2023"))
+```
+
+#### Chart 2.2 Takeaway:
+We can see that 46/57 counties reduced programs implemented per resident. You can see in red the counties which had the largest drops in the central valley, Los Angeles, and the northern most counties of California. This is in alignment with our previous research question, that there is a deprioritization of in-person resources and programming across Californian Libraries.
+
+### Chart 2.3: Program Sessions by Program Type vs. Registered Users
+
+Graph 2 is line chart chart that looks at the program attendance in California, disaggregated into total attendance and attendance for young adults, compared to the amount of registered users for years. We graph these variables together to see if the drop in program sessions is due to decreased user registration
+
+```{r}
+library(tidyverse); library(scales)
+cols  <- c("Registered users" = "#253044", "Total attendance" = "#B85450", "Young adult attendance" = "#328C92")
+muted <- "#707781"; red <- cols[["Total attendance"]]; mil <- label_number(scale = 1e-6, accuracy = 0.1, suffix = "M")
+
+plot_data <- filter_data %>%
+  mutate(metric = recode(Attendance_To_Registered_Users,
+    program_attendance_total       = "Total attendance",
+    program_attendance_young_adult = "Young adult attendance",
+    registered_users               = "Registered users")) %>%
+  group_by(fiscal_year, metric) %>%
+  summarise(total = sum(Attendance, na.rm = TRUE), .groups = "drop") %>%
+  group_by(metric) %>% arrange(fiscal_year, .by_group = TRUE) %>%
+  mutate(pct = total / first(total) - 1) %>% ungroup()
+
+is_reg <- plot_data$metric == "Registered users"
+k      <- signif(max(plot_data$total[!is_reg]) / max(plot_data$total[is_reg]), 1)
+y_max  <- ceiling(max(plot_data$total[!is_reg]) * 1.3 / 5e6) * 5e6
+plot_data <- mutate(plot_data, y = if_else(is_reg, total * k, total))
+years <- range(plot_data$fiscal_year)
+
+att  <- plot_data %>% filter(metric == "Total attendance") %>% mutate(top = first(total))
+low  <- slice_min(att, total, n = 1)
+ends <- plot_data %>% filter(fiscal_year == years[2]) %>%
+  mutate(label = paste0(metric, "\n", mil(total), "  (", sprintf("%+.0f%%", pct * 100), " vs ", years[1], ")"))
+
+options(repr.plot.width = 12, repr.plot.height = 7.5)
+ggplot(plot_data, aes(fiscal_year, y, color = metric)) +
+  # COVID band
+  annotate("rect", xmin = 2020, xmax = 2021, ymin = 0, ymax = y_max, fill = "#ECEDF0", alpha = 0.7) +
+  annotate("text", x = 2020.5, y = y_max * 0.95, label = "COVID-19", color = muted, size = 3.5, fontface = "bold") +
+  # Recovery gap: shaded area between attendance and its 2019 level
+  geom_ribbon(data = att, aes(x = fiscal_year, ymin = total, ymax = top), inherit.aes = FALSE,
+              fill = red, alpha = 0.08) +
+  annotate("segment", x = years[1], xend = years[2], y = att$top[1], yend = att$top[1],
+           color = red, linetype = "dashed", linewidth = 0.4, alpha = 0.7) +
+  annotate("text", x = years[2] - 0.05, y = att$top[1], label = paste(years[1], "attendance level"),
+           color = red, size = 3.1, hjust = 1, vjust = -0.6, fontface = "italic") +
+  annotate("text", x = 2021.75, y = (att$top[1] + att$total[att$fiscal_year == 2022]) / 2,
+           label = "Gap to the\n2019 level", color = red, size = 3.3, fontface = "italic", lineheight = 0.95) +
+  # Lines and hollow points
+  geom_line(linewidth = 1.2, lineend = "round") +
+  geom_point(shape = 21, fill = "white", size = 2.9, stroke = 1.4) +
+  # Lowest-point callout with a small curved arrow
+  annotate("curve", x = low$fiscal_year + 0.38, y = low$total - y_max * 0.07, xend = low$fiscal_year + 0.05,
+           yend = low$total - y_max * 0.01, curvature = -0.3, color = red, linewidth = 0.4,
+           arrow = arrow(length = unit(0.12, "cm"))) +
+  annotate("text", x = low$fiscal_year + 0.42, y = low$total - y_max * 0.07, hjust = 0,
+           label = paste("Lowest point:", mil(low$total)), color = red, size = 3.4, fontface = "bold") +
+  # Direct labels at the end of each line, with change since the first year
+  geom_text(data = ends, aes(x = fiscal_year + 0.1, label = label),
+            hjust = 0, size = 3.4, fontface = "bold", lineheight = 1.05) +
+  scale_color_manual(values = cols, guide = "none") + coord_cartesian(clip = "off") +
+  scale_x_continuous(breaks = years[1]:years[2], expand = expansion(add = c(0.15, 2))) +
+  scale_y_continuous("Program Attendance", labels = mil, limits = c(0, y_max),
+                     breaks = seq(0, y_max, 5e6), expand = c(0, 0),
+                     sec.axis = sec_axis(~ . / k, "Registered users", labels = mil)) +
+  labs(title = "Program attendance is still below pre-COVID levels\ndespite steadier registrations.", x = NULL,
+       subtitle = paste0("California public libraries, fiscal years ", years[1], " to ", years[2],
+                         ".\nShaded red area shows how far attendance remains below ", years[1], "."),
+       caption = "Data source: IMLS Public Libraries Survey") +
+  theme_minimal(base_size = 13) +
+  theme(panel.grid.minor = element_blank(), panel.grid.major.x = element_blank(),
+        panel.grid.major.y = element_line(color = "grey88", linetype = "dashed", linewidth = 0.35),
+        axis.text = element_text(color = muted), axis.text.x = element_text(face = "bold", margin = margin(t = 6)),
+        axis.title.y.left = element_text(color = "black", margin = margin(r = 10)),
+        axis.title.y.right = element_text(color = cols[["Registered users"]], margin = margin(l = 10)),
+        plot.title.position = "plot", plot.caption.position = "plot",
+        plot.title = element_text(face = "bold", size = 16, color = cols[["Registered users"]]),
+        plot.subtitle = element_text(color = muted, margin = margin(b = 14)),
+        plot.caption = element_text(color = muted, hjust = 0, margin = margin(t = 10)),
+        plot.background = element_rect(fill = "white", color = NA), plot.margin = margin(20, 25, 15, 20))
+```
+
+#### Chart 2.3 Takeaway:
+While registered users has stayed consistent from before COVID to after, program attendance has dipped and hasn't been the same since. Young adult attendance is much less than overall attendance. Visually we can see that there is a larger gap in programs implemented than would be accounted for just by reduced registered users. More research is needed into individual library system budgets to understand the reasons for reduced programs implemented
+
+## RQ3: What innovations in remote, mobile, and targeted resources have Californian Libraries implemented to reach their constituents?
+
+#### Chart 3.1: Book Borrowing by Type of Book for all Urbancity Types
+
+
+
+```{r}
+circ_by_area <- library_data %>%
+  filter(state_name == "California", fiscal_year %in% 2019:2023) %>%
+  mutate(urbanicity = factor(case_when(
+      str_starts(urbanicity, "1") ~ "City",
+      str_starts(urbanicity, "2") ~ "Suburb",
+      str_starts(urbanicity, "3") ~ "Town",
+      str_starts(urbanicity, "4") ~ "Rural"),
+    levels = c("City", "Suburb", "Town", "Rural"))) %>%
+  filter(!is.na(urbanicity)) %>%
+  group_by(fiscal_year, urbanicity) %>%
+  summarise(Physical   = sum(circulation_physical, na.rm = TRUE),
+            Electronic = sum(circulation_electronic, na.rm = TRUE),
+            Total      = sum(circulation_total, na.rm = TRUE), .groups = "drop") %>%
+  pivot_longer(c(Total, Physical, Electronic), names_to = "circulation_type", values_to = "circulation") %>%
+  mutate(circulation_type = factor(circulation_type, levels = c("Total", "Physical", "Electronic")))
+
+library(plotly)
+panel <- function(area) {
+  covid <- list(type = "rect", x0 = 2020, x1 = 2021, xref = "x",
+                y0 = 0, y1 = 1, yref = "paper",
+                fillcolor = "#ECEDF0", opacity = 0.7,
+                line = list(width = 0), layer = "below")
+
+  plot_ly(filter(circ_by_area, urbanicity == area), x = ~fiscal_year, y = ~circulation,
+          color = ~circulation_type, legendgroup = ~circulation_type,
+          colors = unname(lib_colors[c("navy", "brown", "teal")]),
+          type = "scatter", mode = "lines+markers", showlegend = area == "City") %>%
+    layout(shapes = list(covid),
+           annotations = list(text = area, x = 0.5, y = 1, xref = "paper", yref = "paper",
+                              yanchor = "bottom", showarrow = FALSE),
+           xaxis = list(dtick = 1), yaxis = list(rangemode = "tozero"))
+}
+
+subplot(lapply(c("City", "Suburb", "Town", "Rural"), panel), nrows = 2, margin = 0.06) %>%
+  layout(
+    title = list(
+      text = paste0(
+        "<b>Physical borrowing has not recovered in any area,<br>while digital keeps growing.</b>",
+        "<br><sup>Total, physical, and electronic circulation by type of area, California, 2019-2023.",
+        "<br>Shaded area = COVID-19.</sup>"
+      ),
+      x = 0, xref = "paper", xanchor = "left",
+      y = 0.97, yref = "container", yanchor = "top"
+    ),
+    margin = list(t = 140)
+  )
+```
+
+#### Chart 3.1 Takeaway
+
+The chart gives us a clear picture of the immediate decline in total circulation post-pandemic, particularly the decline of physical circulation. We also see a simultaneous increase in electronic circulation across all urbanicity types, though this effect is less pronounced for Rural and Town urbanicity types. Libraries seem to have surpassed pandemic-era circulation totals, but have yet to go back to pre-pandemic levels of circulation.
+
+### Chart 3.2 Bookmobile Adoption by Urbanicity 2019-2023
+
+
+#### Bookmobiles Usage before, during and after the Pandemic
+Beyond fixed library branches, bookmobiles represent a vital mobile touchpoint for youth access. Tracking their adoption and discontinuation can help us understand Library systems' outreach strategies before, during, and after the pandemic.
+
+```{r}
+# Needs the theme cell (library_theme.R) to be run first
+# Uses the existing prev from the notebook as is. Only the visual changed.
+
+# Change from 2019 to 2023 in percentage points, shown as an extra column on the right
+change <- prev %>%
+  group_by(urban_category) %>%
+  summarise(change_pts = 100 * (share[fiscal_year == max(fiscal_year)] - share[fiscal_year == min(fiscal_year)]),
+            .groups = "drop")
+
+n_years <- n_distinct(prev$fiscal_year)
+
+options(repr.plot.width = 10, repr.plot.height = 5)
+ggplot(prev, aes(factor(fiscal_year), fct_rev(urban_category), fill = share)) +
+  geom_tile(color = "white", linewidth = 1.2) +
+  # Dark text on light tiles, white text on dark tiles
+  geom_text(aes(label = percent(share, accuracy = 1), color = share > 0.25), size = 3.8, fontface = "bold") +
+  # Change column, placed just right of the last year
+  geom_text(data = change, aes(x = n_years + 0.85, y = fct_rev(urban_category),
+                               label = sprintf("%+.0f pts", change_pts)),
+            inherit.aes = FALSE, hjust = 0, size = 3.8, fontface = "bold",
+            color = case_when(change$change_pts >= 1 ~ lib_colors[["teal"]],
+                              change$change_pts <= -1 ~ lib_colors[["red"]],
+                              TRUE ~ lib_colors[["muted"]])) +   # about zero = grey
+  # Column header sits in the same row as the year labels
+  annotate("text", x = n_years + 0.85, y = 0.35, label = "Change\n2019-2023", hjust = 0, vjust = 1,
+           size = 3.4, color = lib_colors[["muted"]], fontface = "bold", lineheight = 0.95) +
+  # Same palette as the county maps, with clearer steps between low and high shares
+  scale_fill_distiller(palette = "YlGnBu", direction = 1, limits = c(0, 0.40), labels = label_pct,
+                       name = "Share of libraries\nwith a bookmobile") +
+  scale_color_manual(values = c(`TRUE` = "white", `FALSE` = lib_colors[["navy"]]), guide = "none") +
+  scale_x_discrete(expand = expansion(add = c(0, 1.3))) +
+  coord_cartesian(clip = "off") +
+  labs(x = NULL, y = NULL,
+       title = "Bookmobile adoption during and after the pandemic diverged\nsharply across urbanicity types",
+       subtitle = "Share of California Libraries Operating a Bookmobile | 2019-2023",
+       caption = lib_caption) +
+  theme_library() +
+  theme(panel.grid.major.y = element_blank(),
+        axis.text.y = element_text(face = "bold", color = lib_colors[["navy"]]),
+        legend.position = "right", legend.justification = "center",
+        legend.title = element_text(size = rel(0.8), color = lib_colors[["muted"]]))
+```
+
+#### Chart 3.2 Takeaway:
+Bookmobile adoption diverged sharply across urbanicity types between FY2019 and FY2023: City libraries expanded their lead from 25% to 31% and Rural systems surged from 14% to 25% (driven by a sharp leap in FY2023). Conversely, Town libraries saw adoption drop significantly from 23% to 15%, while Suburb library participation held virtually unchanged at 18%.
