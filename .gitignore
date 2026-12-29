@@ -7,3 +7,7 @@ _site/
 
 .DS_Store
 .Rhistory
+
+site_libs/
+*.html
+!slides.html
