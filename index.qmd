@@ -1,6 +1,6 @@
 ---
 title: "Sofia Abbas"
-subtitle: "Computational social science projects"
+subtitle: "Project Portfolio"
 page-layout: full
 ---
 
