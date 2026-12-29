@@ -1,31 +1,17 @@
 ---
-pagetitle: "California Libraries After COVID"
+title: "Sofia Abbas"
+subtitle: "Computational social science projects"
 page-layout: full
-format:
-  html:
-    css: styles.css
 ---
 
-::: {.hero}
-# How California's libraries changed after COVID, 2019 to 2023
+::: {layout-ncol=2}
+[![](images/libraries.png)](libraries.qmd)
 
-[View slides](#slides) · [Read the analysis](analysis.qmd)
+[![](images/goodreads.png)](https://sofiabbas17-cmyk.github.io/Goodreads-Team/)
 :::
 
-## Slides {#slides}
+::: {layout-ncol=2}
+**California libraries after COVID**
 
-<iframe src="slides.html" width="100%" height="650"></iframe>
-
-## Team
-
-::: {layout-ncol=4}
-**Justin Lau**<br>Video lead
-
-**Sofia Abbas**<br>Design documentation lead
-
-**AJ Jiang**<br>Slides lead
-
-**Muhammad Ghifariyadi**<br>Notebook lead
+**Goodreads book reviews**
 :::
-
-Data source: IMLS Public Libraries Survey.
