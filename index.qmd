@@ -9,7 +9,7 @@ page-layout: full
 
 [![](images/goodreads.png)](https://sofiabbas17-cmyk.github.io/Goodreads-Team/)
 
-[![](images/dropout.png)]
+![](images/dropout.png)
 :::
 
 ::: {layout-ncol=3}
@@ -17,5 +17,5 @@ page-layout: full
 
 **Goodreads book reviews**
 
-**California High School Dropout Rates**
+**California high school dropout rates**
 :::
