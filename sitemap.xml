@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
+    <loc>https://sofiabbas17-cmyk.github.io/Portfolio/dropout_code.html</loc>
+    <lastmod>2026-12-29T22:29:19.646Z</lastmod>
+  </url>
+  <url>
     <loc>https://sofiabbas17-cmyk.github.io/Portfolio/analysis.html</loc>
     <lastmod>2026-12-29T20:23:41.147Z</lastmod>
   </url>
@@ -10,6 +14,10 @@
   </url>
   <url>
     <loc>https://sofiabbas17-cmyk.github.io/Portfolio/index.html</loc>
-    <lastmod>2026-12-29T20:25:45.755Z</lastmod>
+    <lastmod>2026-12-29T22:53:09.845Z</lastmod>
+  </url>
+  <url>
+    <loc>https://sofiabbas17-cmyk.github.io/Portfolio/dropout_rates.html</loc>
+    <lastmod>2026-12-29T22:58:39.597Z</lastmod>
   </url>
 </urlset>
