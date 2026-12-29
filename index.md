@@ -11,7 +11,7 @@ format:
 
 [View slides](#slides) · [Read the analysis](analysis.qmd)
 :::
-
+[Read the full analysis](analysis.qmd){.btn .btn-primary}
 ## Slides {#slides}
 
 <iframe src="slides.pdf" width="100%" height="500"></iframe>
