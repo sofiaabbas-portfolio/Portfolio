@@ -1,0 +1,28 @@
+---
+pagetitle: "Goodreads One-star Reviews"
+page-layout: full
+format:
+  html:
+    css: styles.css
+---
+
+::: {.hero}
+# Exploring Goodreads Reviews: Children’s Books’ One-Star Reviews
+
+[View slides](#slides) · [Read the full analysis](https://sofiabbas17-cmyk.github.io/Goodreads-Team/) · [Repository](https://github.com/sofiabbas17-cmyk/Goodreads-Team)
+:::
+
+## Slides {#slides}
+
+<iframe src="goodreads_slides.html" width="100%" height="650"></iframe>
+
+## Team
+
+::: {layout-ncol=3}
+
+**Sofia Abbas**
+
+**Wenxi (Melody) Ye**
+
+**Keai Zhang**
+:::
