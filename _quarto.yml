@@ -2,3 +2,36 @@ project:
   type: website
   resources:
     - slides.html
+    - goodreads_slides.html
+    - dropout_slides.html
+    - dropout_memo.pdf
+
+website:
+  title: "Sofia Abbas"
+  navbar:
+    left:
+      - text: "Home"
+        icon: house
+        href: index.qmd
+    right:
+      - text: "Projects"
+        icon: code-slash
+        href: index.qmd#projects
+      - text: "Skills"
+        icon: lightbulb
+        href: index.qmd#skills
+      - text: "Education"
+        icon: mortarboard
+        href: index.qmd#education
+      - text: "Socials"
+        icon: share
+        href: index.qmd#socials
+  page-footer:
+    center: "© Sofia Abbas"
+
+format:
+  html:
+    theme:
+      light: [cosmo, ember.scss]
+      dark: [cosmo, ember.scss, ember-dark.scss]
+    css: styles.css

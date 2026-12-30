@@ -1,0 +1,14 @@
+/*-- scss:defaults --*/
+$link-color: #ff8b80;
+
+/*-- scss:rules --*/
+:root, body { --bs-body-bg: #333333; --bs-body-color: #f5f1e9; --bs-emphasis-color: #fff; --bs-heading-color: #f5f1e9; }
+body { background-color: #333333; color: #f5f1e9; }
+h1, h2, h3, table, .table { color: #f5f1e9; --bs-table-color: #f5f1e9; }
+a { color: #ff8b80; }
+.home .name, .home h2, .project h3, .social { color: #f5f1e9; }
+.home .bio { color: #ff8b80; }
+.project { background: #3D3737; box-shadow: 0 4px 8px rgba(245,241,233,.35); }
+.social { border-color: #f5f1e9; }
+body main:has(.hero) h2 { color: #f5f1e9; }
+body main:has(.hero) .quarto-layout-cell { background: #3D3737; }

@@ -1,3 +1,18 @@
-.hero { background: #328C92; color: white; padding: 5rem 2rem; border-radius: 12px; }
-.hero h1 { color: white; font-size: 2.8rem; }
-.hero a { color: white; font-weight: bold; }
+.hero { background: #6a7aa0; color: #f5f1e9; padding: 4rem 2rem; border-radius: 8px; border-bottom: 4px solid #ff6f61; }
+.hero h1 { color: #f5f1e9; font-size: 2.8rem; }
+.hero a { color: #f5f1e9; font-weight: bold; }
+
+/* Project pages (any page with a .hero banner) */
+main:has(.hero) { max-width: 900px; margin-left: auto; margin-right: auto; }
+main:has(.hero) .hero { text-align: center; box-shadow: 0 4px 8px rgba(255,111,97,.6); }
+main:has(.hero) h2 { color: #6a7aa0; border-bottom: 2px solid #ff6f61; padding-bottom: .25rem; margin-top: 3rem; }
+main:has(.hero) iframe { border: 2px solid #6a7aa0; border-radius: 8px; box-shadow: 0 4px 8px rgba(255,111,97,.6); }
+main:has(.hero) .quarto-layout-row { gap: 1rem; flex-wrap: wrap; justify-content: center; }
+main:has(.hero) .quarto-layout-cell { flex: 1 1 180px !important; background: #fff; border: 2px solid #6a7aa0; border-radius: 8px; padding: 1rem; text-align: center; box-shadow: 0 4px 8px rgba(255,111,97,.6); }
+main:has(.hero) .quarto-layout-cell p { margin: 0; }
+@media (max-width: 600px) {
+  main:has(.hero) .hero { padding: 2rem 1rem; }
+  main:has(.hero) .hero h1 { font-size: 1.8rem; }
+  main:has(.hero) .quarto-layout-row { flex-direction: column; }
+  main:has(.hero) .quarto-layout-cell { flex-basis: auto !important; width: 100% !important; }
+}

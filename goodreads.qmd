@@ -9,7 +9,7 @@ format:
 ::: {.hero}
 # Exploring Goodreads Reviews: Children’s Books’ One-Star Reviews
 
-[View slides](#slides) · [Read the full analysis](https://sofiabbas17-cmyk.github.io/Goodreads-Team/) · [Repository](https://github.com/sofiabbas17-cmyk/Goodreads-Team)
+[View slides](#slides) · [Read the full analysis](https://sofiaabbas-portfolio.github.io/Goodreads-Team/) · [Repository](https://github.com/sofiaabbas-portfolio/Goodreads-Team)
 :::
 
 ## Slides {#slides}

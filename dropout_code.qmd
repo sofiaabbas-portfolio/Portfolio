@@ -1,17 +1,26 @@
 ---
-title: "DS4PP Midterm Code"
+title: "High School Dropout Rates Code"
 format: html
 editor: visual
+toc: true
+toc-location: right
+toc-depth: 4
 ---
 
 ## Research Question:
 
-### Which California school districts show the greatest need for targeted dropout-prevention support among vulnerable student groups, based on dropout rates during the 2024–2025 academic year?
+**Which California school districts show the greatest need for targeted dropout-prevention support among vulnerable student groups, based on dropout rates during the 2024–2025 academic year?**
 
-#### Filtering data by aggregate level (County) & reporting category (TA), summarising mean drop out rates
+#### Filtering data by aggregate level (County) & reporting category (TA), summarizing mean drop out rates
 
 ```{r}
 library(tidyverse)
+library(lmtest)
+library(sandwich)
+```
+
+
+```{r}
 url <- "https://drive.google.com/uc?export=download&id=1BwRy4OviuZ5D22Q3Yi7wP50eXLOAPXhf"
 educ <- read_csv(url)
 ```
@@ -33,8 +42,7 @@ educ %>%
     `Dropout (Count)`,
     drop_rate_num
   ) %>%
-  arrange(desc(drop_rate_num)) %>%
-  print(n = Inf)
+  arrange(desc(drop_rate_num))
 ```
 
 ```{r}
@@ -97,93 +105,11 @@ cat_lab <- c(
   'SS' = 'Socioeconomically Disadvantaged',
   'SM' = 'Migrant',
   'SF' = 'Foster',
-  'SH' = 'Homeless',
-  'TA' = 'Total'
-)
-
-# Target codes to bold and color
-bold_codes <- c('SF', 'SH', 'SE', 'SD', 'SS', 'SM')
-
-summary_df <- educ %>%
-  mutate(drop_rate_num = as.numeric(`Dropout (Rate)`)) %>%
-  group_by(ReportingCategory) %>%
-  summarise(
-    mean_drop_rate = mean(drop_rate_num, na.rm = TRUE),
-    n = sum(!is.na(drop_rate_num)),
-    .groups = "drop"
-  ) %>%
-  mutate(
-    cat_ordered = fct_reorder(ReportingCategory, mean_drop_rate),
-    # Flag to distinguish target categories from others
-    is_target = ReportingCategory %in% bold_codes
-  )
-
-# Extract factor levels for dynamic y-axis bolding
-label_faces <- ifelse(levels(summary_df$cat_ordered) %in% bold_codes, "bold", "plain")
-
-summary_df %>%
-  ggplot(aes(x = mean_drop_rate,
-             y = cat_ordered,
-             fill = 'blue')) +
-  geom_col() +
-  geom_text(
-    aes(label = ifelse(is_target, round(mean_drop_rate, 1), NA)
-        ),
-    hjust = -0.2,
-    size = 3
-  ) +
-  scale_x_continuous(expand = expansion(mult = c(0, 0.15))) +
-  scale_y_discrete(labels = cat_lab) +
-  scale_fill_manual(
-    values = c(
-      'SS' = '#56B4E9',
-      'SM' = '#009E73',
-      'SH' = '#F0E442',
-      'SF' = '#E69F00',
-      'SE' = '#CC79A7',
-      'SD' = '#882255'
-    ),
-    na.value = "lightgrey"
-  ) +
-  labs(
-    title = 'Student Categories Ranked by Dropout Rate',
-    subtitle = "Some students may fall under multiple categories",
-    x = "Mean Dropout Rate (%)",
-    y = NULL
-  ) +
-  theme_minimal() +
-  geom_vline(xintercept = 5.2, linetype = "dashed", color = "#2170f2", linewidth = 1) +
-  theme(
-    axis.text.y = element_text(face = label_faces),
-    legend.position = "none"
-  )
-```
-
-```{r}
-cat_lab <- c(
-  'RB' = 'African American',
-  'RI' = 'American Indian or Alaska Native',
-  'RA' = 'Asian',
-  'RF' = 'Filipino',
-  'RH' = 'Hispanic or Latino',
-  'RD' = 'Not Reported [Race]',
-  'RP' = 'Pacific Islander',
-  'RT' = 'Two or More Races',
-  'RW' = 'White',
-  'GM' = 'Male',
-  'GF' = 'Female',
-  'GX' = 'Non-Binary Gender',
-  'GZ' = 'Missing Gender',
-  'SE' = 'English Learners',
-  'SD' = 'Students with Disabilities',
-  'SS' = 'Socioeconomically Disadvantaged',
-  'SM' = 'Migrant',
-  'SF' = 'Foster',
   'SH' = 'Unhoused',
   'TA' = 'Total'
 )
 
-# Target codes to bold and color
+# Targeting codes to bold and color
 bold_codes <- c('SF', 'SH', 'SE', 'SD', 'SS', 'SM')
 
 summary_df <- educ %>%
@@ -200,7 +126,7 @@ summary_df <- educ %>%
     is_target = ReportingCategory %in% bold_codes
   )
 
-# Extract factor levels for dynamic y-axis bolding
+# Extracting factor levels for dynamic y-axis bolding
 label_faces <- ifelse(levels(summary_df$cat_ordered) %in% bold_codes, "bold", "plain")
 
 summary_df %>%
@@ -303,8 +229,6 @@ m_prog <- lm(dropout ~ ReportingCategory + factor(CountyName),  #linear model of
 ```
 
 ```{r}
-library(lmtest)
-library(sandwich)
 
 est <- coeftest(m_prog, vcov = vcovCL, cluster = prog$CountyName) #makes coefficient table. calculating standard errors by clustering by county
 ci  <- coefci(m_prog, vcov = vcovCL, cluster = prog$CountyName) #makes 95% confidence intervals

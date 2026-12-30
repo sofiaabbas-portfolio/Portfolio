@@ -1,21 +1,81 @@
 ---
-title: "Sofia Abbas"
-subtitle: "Project Portfolio"
-page-layout: full
+pagetitle: "Sofia Abbas | Portfolio"
+toc: false
 ---
 
-::: {layout-ncol=3}
-[![](images/libraries.png)](libraries.qmd)
+::: {.home}
 
-[![](images/goodreads.png)](goodreads.qmd)
+[Sofia Abbas]{.name style="display:block"}
 
-[![](images/dropout.png)](dropout_rates.qmd)
-:::
+[Computational Social Science Master's Student, UC Berkeley]{.role style="display:block"}
 
-::: {layout-ncol=3}
-**California libraries after COVID**
+## Projects {#projects}
 
-**Goodreads book reviews**
+::::: {.cards}
 
-**California high school dropout rates**
+:::: {.project}
+![](images/libraries.png){fig-alt="California libraries after COVID"}
+
+### California libraries after COVID
+
+How libraries' spending, visits and programs changed from 2019 to 2023.
+
+[View project →](libraries.qmd)
+::::
+
+:::: {.project}
+![](images/goodreads.png){fig-alt="Goodreads book reviews"}
+
+### Goodreads book reviews
+
+What makes one-star reviewers call a children's book inappropriate?
+
+[View project →](goodreads.qmd)
+::::
+
+:::: {.project}
+![](images/dropout.png){fig-alt="California high school dropout rates"}
+
+### High school dropout rates
+
+Dropout rates across six vulnerable student groups in California.
+
+[View project →](dropout_rates.qmd)
+::::
+
+:::::
+
+## Skills {#skills}
+
+::::: {.pills}
+[Python]{.pill} [pandas]{.pill} [NumPy]{.pill} [NLP]{.pill} [R]{.pill} [tidyverse]{.pill} [ggplot2]{.pill} [SQL]{.pill} [SPSS]{.pill} [Tableau]{.pill} [matplotlib]{.pill}
+:::::
+
+## Education {#education}
+
+::::: {.cards}
+
+:::: {.project}
+### University of California, Berkeley
+
+Master of Computational Social Science
+
+*Expected May 2027*
+::::
+
+:::: {.project}
+### University of California, Los Angeles
+
+B.A. in Sociology, Minor in Film, Television and Digital Media
+
+*Graduated 2023*
+::::
+
+:::::
+
+## Socials {#socials}
+
+[Email](mailto:sofiabbas17@gmail.com){.social}
+[LinkedIn](https://www.linkedin.com/in/sofia-abbas-7018001a0){.social}
+
 :::
